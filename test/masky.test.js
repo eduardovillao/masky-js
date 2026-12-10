@@ -9,12 +9,12 @@ describe('Masky JS Library', () => {
   beforeEach(() => {
     // Reset DOM
     document.body.innerHTML = '';
-    // Reset modules to reload the script and trigger the "new inputMask()" execution
+    // Reset modules to reload the script and trigger the "init()" execution
     vi.resetModules();
   });
 
   const loadScript = async () => {
-    // We import the file. Since it executes "new inputMask()" at the bottom,
+    // We import the file. Since it executes "init()" at the bottom,
     // it will scan the current DOM for inputs.
     await import('../src/masky.js');
   };
