@@ -37,6 +37,24 @@ describe('Masky JS Library', () => {
     input.dispatchEvent(new Event('blur', { bubbles: true }));
   };
 
+  const typeText = (input, text) => {
+    for (const char of text) {
+      input.setRangeText(char, input.selectionStart, input.selectionEnd, 'end');
+      input.dispatchEvent(
+        new InputEvent('input', { bubbles: true, inputType: 'insertText' })
+      );
+    }
+  };
+
+  const pressBackspace = (input, times = 1) => {
+    for (let i = 0; i < times; i++) {
+      input.setRangeText('', input.selectionStart - 1, input.selectionStart, 'end');
+      input.dispatchEvent(
+        new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })
+      );
+    }
+  };
+
   describe('Mask Application', () => {
     it('should apply a simple numeric mask (000.000)', async () => {
       const input = createInput({ 'data-mask': '000.000' });
@@ -71,8 +89,8 @@ describe('Masky JS Library', () => {
 
       triggerInputEvent(input, '123456');
       // Reverse mask logic is complex, checking expected behavior
-      // 1 -> 0,01
-      // 12 -> 0,12
+      // 1 -> 1
+      // 12 -> 12
       // 123 -> 1,23
       // 1234 -> 12,34
       // 12345 -> 123,45
@@ -114,6 +132,38 @@ describe('Masky JS Library', () => {
 
       triggerInputEvent(input, '99');
       expect(input.value).toBe('[99]');
+    });
+
+    it('keeps accepting typed characters once the suffix is in place', async () => {
+      const input = createInput({ 'data-mask': '000', 'data-mask-suffix': '%' });
+      await loadScript();
+
+      typeText(input, '500');
+      expect(input.value).toBe('500%');
+    });
+
+    it('backspace removes the last character, not the suffix', async () => {
+      const input = createInput({ 'data-mask': '000', 'data-mask-suffix': '%' });
+      await loadScript();
+
+      typeText(input, '50');
+      pressBackspace(input);
+      expect(input.value).toBe('5%');
+
+      pressBackspace(input);
+      expect(input.value).toBe('');
+    });
+
+    it('accepts typing with both a prefix and a suffix', async () => {
+      const input = createInput({
+        'data-mask': '000-000',
+        'data-mask-prefix': '+55 ',
+        'data-mask-suffix': ' ext',
+      });
+      await loadScript();
+
+      typeText(input, '123456');
+      expect(input.value).toBe('+55 123-456 ext');
     });
   });
 
@@ -203,6 +253,90 @@ describe('Masky JS Library', () => {
         input.value = '06.990.590/0001-23'; // Simulating value already having format or noise
         triggerBlurEvent(input);
 
+        expect(input.validity.customError).toBe(false);
+      });
+
+      describe('alphanumeric CNPJ', () => {
+        const createCnpjInput = () =>
+          createInput({
+            'data-mask': 'AA.AAA.AAA/AAAA-00',
+            'data-mask-validation': 'cnpj',
+          });
+
+        it('should mark a valid alphanumeric CNPJ as valid', async () => {
+          const input = createCnpjInput();
+          await loadScript();
+
+          typeText(input, '12ABC34501DE35');
+          expect(input.value).toBe('12.ABC.345/01DE-35');
+          expect(input.validity.customError).toBe(false);
+        });
+
+        it('should mark an alphanumeric CNPJ with invalid check digits as invalid', async () => {
+          const input = createCnpjInput();
+          await loadScript();
+
+          typeText(input, '12ABC34501DE36');
+          expect(input.validity.customError).toBe(true);
+          expect(input.validationMessage).toContain('Invalid CNPJ');
+        });
+
+        it('should accept lowercase letters', async () => {
+          const input = createCnpjInput();
+          await loadScript();
+
+          typeText(input, '12abc34501de35');
+          expect(input.validity.customError).toBe(false);
+        });
+      });
+    });
+
+    describe('Validity while typing', () => {
+      it('blocks form submission for an incomplete value without a blur', async () => {
+        const form = document.createElement('form');
+        document.body.appendChild(form);
+        const input = createInput({ 'data-mask': '000.000.000-00' });
+        form.appendChild(input);
+        await loadScript();
+
+        typeText(input, '123');
+        expect(form.checkValidity()).toBe(false);
+      });
+
+      it('marks an invalid CPF as invalid without a blur', async () => {
+        const input = createInput({
+          'data-mask': '000.000.000-00',
+          'data-mask-validation': 'cpf',
+        });
+        await loadScript();
+
+        typeText(input, '11111111111');
+        expect(input.validity.customError).toBe(true);
+        expect(input.validationMessage).toContain('Invalid CPF');
+      });
+
+      it('becomes valid once the value is completed', async () => {
+        const input = createInput({
+          'data-mask': '000.000.000-00',
+          'data-mask-validation': 'cpf',
+        });
+        await loadScript();
+
+        typeText(input, '5299822472');
+        expect(input.validity.customError).toBe(true);
+
+        typeText(input, '5');
+        expect(input.validity.customError).toBe(false);
+      });
+
+      it('becomes valid again when the field is emptied', async () => {
+        const input = createInput({ 'data-mask': '000' });
+        await loadScript();
+
+        typeText(input, '1');
+        expect(input.validity.customError).toBe(true);
+
+        pressBackspace(input);
         expect(input.validity.customError).toBe(false);
       });
     });
@@ -338,24 +472,86 @@ describe('Masky JS Library', () => {
       expect(input.value).toBe('12^34');
     });
 
-    // Characterizes current behavior: a delete is left untouched (early return),
-    // so a deleted literal is not re-added.
-    it('leaves a deleteContentBackward edit untouched', async () => {
+    it('reverse mask does not leave an orphan separator', async () => {
+      const input = createInput({
+        'data-mask': '000,000,000.00',
+        'data-mask-reverse': 'true',
+      });
+      await loadScript();
+
+      typeText(input, '12');
+      expect(input.value).toBe('12');
+
+      typeText(input, '345');
+      expect(input.value).toBe('123.45');
+
+      typeText(input, '6');
+      expect(input.value).toBe('1,234.56');
+    });
+  });
+
+  describe('Mask literals that are also valid token characters', () => {
+    it('keeps a typed digit that matches a digit literal', async () => {
+      const input = createInput({ 'data-mask': '+55 (00) 00000-0000' });
+      await loadScript();
+
+      typeText(input, '5511955');
+      expect(input.value).toBe('+55 (55) 11955-');
+    });
+
+    it('keeps a typed letter that matches a letter literal', async () => {
+      const input = createInput({ 'data-mask': 'BR-AAA' });
+      await loadScript();
+
+      typeText(input, 'RIB');
+      expect(input.value).toBe('BR-RIB');
+    });
+  });
+
+  describe('Deleting', () => {
+    it('re-masks a reverse mask after a backspace', async () => {
+      const input = createInput({
+        'data-mask': '0.000.000,00',
+        'data-mask-reverse': 'true',
+      });
+      await loadScript();
+
+      typeText(input, '123456');
+      pressBackspace(input);
+      expect(input.value).toBe('123,45');
+    });
+
+    it('removes the separator together with the character after it', async () => {
       const input = createInput({ 'data-mask': '00/00' });
       await loadScript();
 
-      triggerInputEvent(input, '1234');
-      expect(input.value).toBe('12/34');
+      typeText(input, '123');
+      expect(input.value).toBe('12/3');
 
-      input.value = '1234'; // user deleted the "/"
-      input.dispatchEvent(
-        new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })
-      );
-      expect(input.value).toBe('1234');
+      pressBackspace(input);
+      expect(input.value).toBe('12');
     });
 
-    // Needs the reverse-mask redesign (planning): the leading-separator strip is
-    // hardcoded to "." and breaks for masks using another thousands separator.
-    it.todo('reverse mask should not leave an orphan non-dot separator');
+    it('can erase a mask that ends with a literal', async () => {
+      const input = createInput({ 'data-mask': '(00)' });
+      await loadScript();
+
+      typeText(input, '11');
+      expect(input.value).toBe('(11)');
+
+      pressBackspace(input, 3);
+      expect(input.value).toBe('');
+    });
+
+    it('can erase a value that has a prefix', async () => {
+      const input = createInput({ 'data-mask': '(00)', 'data-mask-prefix': 'R$ ' });
+      await loadScript();
+
+      typeText(input, '1');
+      expect(input.value).toBe('R$ (1');
+
+      pressBackspace(input);
+      expect(input.value).toBe('');
+    });
   });
 });
