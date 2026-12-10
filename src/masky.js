@@ -53,6 +53,10 @@ function setInputMode(input, mask) {
 function maskInput(event) {
   const input = event.target;
   const mask = input.dataset.mask;
+  if (!mask) {
+    return;
+  }
+
   const prefix = input.dataset.maskPrefix;
   const suffix = input.dataset.maskSuffix;
 
@@ -148,7 +152,7 @@ function applyMask(value, mask, isReverse, isDeleting, prefix, suffix) {
 function getValidationMessage(input) {
   const value = input.value;
   const minLength = input.minLength;
-  const validationMethod = input.dataset.maskValidation;
+  const validationMethod = input.dataset.maskValidation?.toLowerCase();
   if (value && value.length < minLength) {
     return `The minimum number of characters required is ${minLength}. Please complete the field.`;
   }

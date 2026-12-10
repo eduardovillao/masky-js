@@ -196,6 +196,20 @@ describe('Masky JS Library', () => {
         expect(input.validity.customError).toBe(true);
         expect(input.validationMessage).toContain('Invalid CPF');
       });
+
+      it('should validate when the validation name is uppercase', async () => {
+        const input = createInput({
+          'data-mask': '000.000.000-00',
+          'data-mask-validation': 'CPF',
+        });
+        await loadScript();
+
+        triggerInputEvent(input, '11111111111');
+        triggerBlurEvent(input);
+
+        expect(input.validity.customError).toBe(true);
+        expect(input.validationMessage).toContain('Invalid CPF');
+      });
     });
 
     describe('CNPJ Validation', () => {
@@ -470,6 +484,15 @@ describe('Masky JS Library', () => {
 
       triggerInputEvent(input, '1234');
       expect(input.value).toBe('12^34');
+    });
+
+    it('leaves an input with an empty mask untouched', async () => {
+      const input = createInput({ 'data-mask': '' });
+      await loadScript();
+
+      typeText(input, 'abc');
+      expect(input.value).toBe('abc');
+      expect(input.hasAttribute('maxlength')).toBe(false);
     });
 
     it('reverse mask does not leave an orphan separator', async () => {
