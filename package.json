@@ -38,8 +38,8 @@
   },
   "homepage": "https://github.com/eduardovillao/masky-js",
   "devDependencies": {
-    "jsdom": "^27.4.0",
-    "terser": "^5.48.0",
-    "vitest": "^4.0.18"
+    "jsdom": "^31.0.1",
+    "terser": "^5.51.4",
+    "vitest": "^5.1.2"
   }
 }
