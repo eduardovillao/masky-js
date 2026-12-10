@@ -64,12 +64,6 @@ class inputMask {
 
   maskInput(event) {
     const input = event.target;
-    input.setCustomValidity('');
-
-    if (event.inputType === 'deleteContentBackward') {
-      return;
-    }
-
     const mask = input.dataset.mask;
     const prefix = input.dataset.maskPrefix;
     const suffix = input.dataset.maskSuffix;
@@ -77,25 +71,25 @@ class inputMask {
     this.setInputLength(input, mask, prefix, suffix);
     this.setInputMode(input, mask);
 
-    const unmaskedValue = this.removeMask(mask, input.value, prefix, suffix);
-    const isReverse = input.dataset.maskReverse === 'true';
     const maskedValue = this.applyMask(
-      unmaskedValue,
+      this.removeAffixes(input.value, prefix, suffix),
       mask,
-      isReverse,
+      input.dataset.maskReverse === 'true',
+      /^delete/.test(event.inputType),
       prefix,
       suffix
     );
 
     input.value = maskedValue;
-    input.checkValidity();
-  }
-
-  removeMask(mask, value, prefix, suffix) {
-    if (!mask || !value) {
-      return value;
+    if (suffix && maskedValue) {
+      const caretBeforeSuffix = maskedValue.length - suffix.length;
+      input.setSelectionRange(caretBeforeSuffix, caretBeforeSuffix);
     }
 
+    input.setCustomValidity(this.getValidationMessage(input));
+  }
+
+  removeAffixes(value, prefix, suffix) {
     if (prefix && value.startsWith(prefix)) {
       value = value.substring(prefix.length);
     }
@@ -104,77 +98,71 @@ class inputMask {
       value = value.substring(0, value.length - suffix.length);
     }
 
-    const maskLiterals = new Set(
-      mask.split('').filter((char) => !this.tokens[char])
-    );
-    return value
-      .split('')
-      .filter((char) => !maskLiterals.has(char))
-      .join('');
+    return value;
   }
 
-  applyMask(unmaskedValue, mask, isReverse, prefix, suffix) {
-    if (!unmaskedValue) {
-      return unmaskedValue;
+  applyMask(value, mask, isReverse, isDeleting, prefix, suffix) {
+    const maskChars = [...mask];
+    if (isReverse) {
+      value = [...value].reverse().join('');
+      maskChars.reverse();
     }
 
+    const maskLiterals = new Set(maskChars.filter((char) => !this.tokens[char]));
     let maskedValue = '';
+    let pendingLiterals = '';
     let valueIndex = 0;
-    let maskChars = mask.split('');
 
-    if (isReverse) {
-      unmaskedValue = unmaskedValue.split('').reverse().join('');
-      maskChars = maskChars.reverse();
-    }
-
-    for (let i = 0; i < maskChars.length; i++) {
-      if (this.tokens[maskChars[i]]) {
-        const token = this.tokens[maskChars[i]];
-        if (
-          new RegExp(token.validateRule).test(
-            unmaskedValue[valueIndex]
-          ) &&
-          unmaskedValue[valueIndex]
-        ) {
-          maskedValue += unmaskedValue[valueIndex];
-          valueIndex++;
-        } else {
-          break;
-        }
-      } else {
-        maskedValue += maskChars[i];
+    for (const maskChar of maskChars) {
+      const token = this.tokens[maskChar];
+      if (!token) {
+        pendingLiterals += maskChar;
+        continue;
       }
+
+      if (pendingLiterals && value.startsWith(pendingLiterals, valueIndex)) {
+        valueIndex += pendingLiterals.length;
+      }
+
+      while (
+        maskLiterals.has(value[valueIndex]) &&
+        !token.validateRule.test(value[valueIndex])
+      ) {
+        valueIndex++;
+      }
+
+      if (
+        valueIndex >= value.length ||
+        !token.validateRule.test(value[valueIndex])
+      ) {
+        break;
+      }
+
+      maskedValue += pendingLiterals + value[valueIndex++];
+      pendingLiterals = '';
+    }
+
+    if (!isReverse && !isDeleting && value) {
+      maskedValue += pendingLiterals;
+    }
+
+    if (!maskedValue) {
+      return '';
     }
 
     if (isReverse) {
-      maskedValue = maskedValue.split('').reverse().join('');
-      maskedValue = maskedValue.startsWith('.')
-        ? maskedValue.substring(1)
-        : maskedValue;
+      maskedValue = [...maskedValue].reverse().join('');
     }
 
-    if (prefix) {
-      maskedValue = prefix + maskedValue;
-    }
-
-    if (suffix) {
-      maskedValue = maskedValue + suffix;
-    }
-
-    return maskedValue;
+    return (prefix || '') + maskedValue + (suffix || '');
   }
 
-  validateInput(event) {
-    const input = event.target;
+  getValidationMessage(input) {
     const value = input.value;
-    const currentLength = value.length;
     const minLength = input.minLength;
-    const validationMethod = input.dataset.maskValidation || null;
-    if (currentLength > 0 && currentLength < minLength) {
-      const defaultMessage = `The minimum number of characters required is ${minLength}. Please complete the field.`;
-      input.setCustomValidity(defaultMessage);
-      input.reportValidity();
-      return;
+    const validationMethod = input.dataset.maskValidation;
+    if (value && value.length < minLength) {
+      return `The minimum number of characters required is ${minLength}. Please complete the field.`;
     }
 
     const validationMethods = {
@@ -182,17 +170,24 @@ class inputMask {
       cnpj: this.isValidCNPJ,
     };
 
-    if (value && validationMethod && validationMethods[validationMethod]) {
-      const isValid = validationMethods[validationMethod](value);
-      if (!isValid) {
-        const defaultMessage = `Invalid ${validationMethod.toUpperCase()}. Please enter a valid value.`;
-        input.setCustomValidity(defaultMessage);
-        input.reportValidity();
-        return;
-      }
+    if (
+      value &&
+      validationMethods[validationMethod] &&
+      !validationMethods[validationMethod](value)
+    ) {
+      return `Invalid ${validationMethod.toUpperCase()}. Please enter a valid value.`;
     }
 
-    input.setCustomValidity('');
+    return '';
+  }
+
+  validateInput(event) {
+    const input = event.target;
+    const message = this.getValidationMessage(input);
+    input.setCustomValidity(message);
+    if (message) {
+      input.reportValidity();
+    }
   }
 
   isValidCPF(cpf) {
@@ -230,16 +225,16 @@ class inputMask {
   }
 
   isValidCNPJ(cnpj) {
-    cnpj = cnpj.replace(/[^\d]+/g, '');
+    cnpj = cnpj.toUpperCase().replace(/[^\dA-Z]/g, '');
 
-    if (cnpj.length !== 14 || /^(\d)\1+$/.test(cnpj)) {
+    if (!/^[\dA-Z]{12}\d\d$/.test(cnpj) || /^(\d)\1+$/.test(cnpj)) {
       return false;
     }
 
     const calculateDigit = (base, positions) => {
       let sum = 0;
       for (let i = 0; i < base.length; i++) {
-        sum += base[i] * positions[i];
+        sum += (base.charCodeAt(i) - 48) * positions[i];
       }
       const remainder = sum % 11;
       return remainder < 2 ? 0 : 11 - remainder;
@@ -249,7 +244,7 @@ class inputMask {
     const digit1 = calculateDigit(baseCNPJ, CNPJ_POSITIONS_1);
     const digit2 = calculateDigit(baseCNPJ + digit1, CNPJ_POSITIONS_2);
 
-    return cnpj === baseCNPJ + digit1.toString() + digit2.toString();
+    return cnpj === baseCNPJ + digit1 + digit2;
   }
 }
 

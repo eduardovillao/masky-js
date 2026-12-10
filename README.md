@@ -19,7 +19,7 @@ data-mask             pattern — tokens: 0=digit  A=alphanumeric  S=letter  (re
 data-mask-prefix      text prepended       e.g. "R$ "
 data-mask-suffix      text appended        e.g. " kg"
 data-mask-reverse     "true" → fills right-to-left (currency)
-data-mask-validation  "cpf" | "cnpj"       validates on blur
+data-mask-validation  "cpf" | "cnpj"       invalid value blocks submit
 
 <input data-mask="(00) 00000-0000">
 <input data-mask="000.000.000-00" data-mask-validation="cpf">
@@ -64,9 +64,11 @@ data-mask-validation  "cpf" | "cnpj"       validates on blur
 ```html
 <input type="text" data-mask="000.000.000-00" data-mask-validation="cpf" />
 <input type="text" data-mask="00.000.000/0000-00" data-mask-validation="cnpj" />
+<!-- alphanumeric CNPJ -->
+<input type="text" data-mask="AA.AAA.AAA/AAAA-00" data-mask-validation="cnpj" />
 ```
 
-Validation runs on `blur` through the native Constraint Validation API (`setCustomValidity`), so errors surface like any other HTML5 form validation.
+Validity is updated as the user types through the native Constraint Validation API (`setCustomValidity`), so an invalid or incomplete value blocks form submission like any other HTML5 form validation. The error message is shown on `blur`.
 
 ## Tokens
 
