@@ -1,21 +1,32 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 describe('Masky JS Library', () => {
   let container;
 
+  let listenersAddedToDocument;
+
   beforeEach(() => {
     // Reset DOM
     document.body.innerHTML = '';
-    // Reset modules to reload the script and trigger the "init()" execution
+    // Reset modules so the next import runs the script again
     vi.resetModules();
+    listenersAddedToDocument = vi.spyOn(document, 'addEventListener');
+  });
+
+  afterEach(() => {
+    // The document outlives each test, so the script's listeners must not pile up
+    listenersAddedToDocument.mock.calls.forEach((listener) =>
+      document.removeEventListener(...listener)
+    );
+    vi.restoreAllMocks();
   });
 
   const loadScript = async () => {
-    // We import the file. Since it executes "init()" at the bottom,
-    // it will scan the current DOM for inputs.
+    // Importing the file adds its listeners to the document and masks the
+    // inputs already on the page.
     await import('../src/masky.js');
   };
 
@@ -33,11 +44,13 @@ describe('Masky JS Library', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  const triggerBlurEvent = (input) => {
-    input.dispatchEvent(new Event('blur', { bubbles: true }));
+  const triggerBlurEvent = (target) => {
+    // A real blur does not bubble
+    target.dispatchEvent(new Event('blur'));
   };
 
   const typeText = (input, text) => {
+    input.focus();
     for (const char of text) {
       input.setRangeText(char, input.selectionStart, input.selectionEnd, 'end');
       input.dispatchEvent(
@@ -191,6 +204,21 @@ describe('Masky JS Library', () => {
         await loadScript();
 
         triggerInputEvent(input, '11111111111'); // Known invalid (all same digits)
+        triggerBlurEvent(input);
+
+        expect(input.validity.customError).toBe(true);
+        expect(input.validationMessage).toContain('Invalid CPF');
+      });
+
+      it('should mark CPF with invalid check digits as invalid', async () => {
+        const input = createInput({
+          'data-mask': '000.000.000-00',
+          'data-mask-validation': 'cpf',
+        });
+        await loadScript();
+
+        // 529.982.247-26 (last digit changed)
+        triggerInputEvent(input, '52998224726');
         triggerBlurEvent(input);
 
         expect(input.validity.customError).toBe(true);
@@ -361,7 +389,7 @@ describe('Masky JS Library', () => {
         await loadScript();
         
         // Mask length is 3
-        triggerInputEvent(input, '1'); // Trigger logic to set attributes
+        triggerInputEvent(input, '1');
         expect(input.minLength).toBe(3);
        });
        
@@ -575,6 +603,147 @@ describe('Masky JS Library', () => {
 
       pressBackspace(input);
       expect(input.value).toBe('');
+    });
+  });
+
+  describe('Inputs present on load', () => {
+    it('sets inputmode and length attributes before any input event', async () => {
+      const input = createInput({ 'data-mask': '000.000' });
+      await loadScript();
+
+      expect(input.inputMode).toBe('numeric');
+      expect(input.minLength).toBe(7);
+      expect(input.maxLength).toBe(7);
+    });
+
+    it('formats a pre-filled value', async () => {
+      const input = createInput({
+        'data-mask': '000.000.000-00',
+        value: '12345678909',
+      });
+      await loadScript();
+
+      expect(input.value).toBe('123.456.789-09');
+    });
+
+    it('formats a pre-filled value of a reverse mask with a prefix', async () => {
+      const input = createInput({
+        'data-mask': '0.000.000,00',
+        'data-mask-reverse': 'true',
+        'data-mask-prefix': 'R$ ',
+        value: '123456',
+      });
+      await loadScript();
+
+      expect(input.value).toBe('R$ 1.234,56');
+    });
+
+    it('flags a pre-filled invalid CPF', async () => {
+      const input = createInput({
+        'data-mask': '000.000.000-00',
+        'data-mask-validation': 'cpf',
+        value: '11111111111',
+      });
+      await loadScript();
+
+      expect(input.value).toBe('111.111.111-11');
+      expect(input.validity.customError).toBe(true);
+    });
+
+    it('leaves an empty input empty and valid', async () => {
+      const input = createInput({ 'data-mask': '(00) 0000' });
+      await loadScript();
+
+      expect(input.value).toBe('');
+      expect(input.validity.valid).toBe(true);
+    });
+
+    it('does not move the caret of a field that is not focused', async () => {
+      const input = createInput({
+        'data-mask': '000',
+        'data-mask-suffix': '%',
+        value: '50',
+      });
+      await loadScript();
+
+      expect(input.value).toBe('50%');
+      expect(input.selectionStart).toBe(3);
+    });
+
+    it('waits for DOMContentLoaded when the script runs while the page is loading', async () => {
+      vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+      const input = createInput({ 'data-mask': '000.000', value: '123456' });
+      await loadScript();
+      expect(input.value).toBe('123456');
+
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      expect(input.value).toBe('123.456');
+    });
+
+    it('formats every pre-filled input, not only the first', async () => {
+      const first = createInput({ 'data-mask': '00/00', value: '12' });
+      const second = createInput({ 'data-mask': '00/00', value: '12' });
+      await loadScript();
+
+      expect(first.value).toBe('12/');
+      expect(second.value).toBe('12/');
+    });
+
+    it('does not write to a field whose value needs no change', async () => {
+      const input = createInput({ 'data-mask': '000' });
+      await loadScript();
+
+      input.setAttribute('value', '12');
+      expect(input.value).toBe('12');
+    });
+  });
+
+  describe('Inputs added after load', () => {
+    it('masks what is typed', async () => {
+      await loadScript();
+      const input = createInput({ 'data-mask': '00/00' });
+
+      typeText(input, '1234');
+      expect(input.value).toBe('12/34');
+      expect(input.inputMode).toBe('numeric');
+    });
+
+    it('validates on blur', async () => {
+      await loadScript();
+      const input = createInput({
+        'data-mask': '000.000.000-00',
+        'data-mask-validation': 'cpf',
+      });
+
+      input.value = '111.111.111-11';
+      triggerBlurEvent(input);
+      expect(input.validationMessage).toContain('Invalid CPF');
+    });
+  });
+
+  describe('Events outside masked inputs', () => {
+    it('leaves an input without a mask untouched', async () => {
+      const input = createInput();
+      input.setCustomValidity('set by the page');
+      await loadScript();
+
+      typeText(input, 'abc');
+      triggerBlurEvent(input);
+
+      expect(input.value).toBe('abc');
+      expect(input.validationMessage).toBe('set by the page');
+      expect(input.hasAttribute('maxlength')).toBe(false);
+    });
+
+    it('ignores a blur whose target is not an element', async () => {
+      await loadScript();
+      const onError = vi.fn();
+      window.addEventListener('error', onError);
+
+      triggerBlurEvent(document);
+
+      window.removeEventListener('error', onError);
+      expect(onError).not.toHaveBeenCalled();
     });
   });
 });

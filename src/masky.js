@@ -7,21 +7,7 @@ const TOKENS = {
   S: /[a-zA-Z]/,
 };
 
-function init() {
-  if (document.readyState !== 'complete') {
-    window.addEventListener('load', init);
-    return;
-  }
-
-  getInput();
-}
-
-function getInput() {
-  document.querySelectorAll('input[data-mask]').forEach((input) => {
-    input.addEventListener('input', maskInput);
-    input.addEventListener('blur', validateInput);
-  });
-}
+const MASKED_INPUT = 'input[data-mask]';
 
 function setInputLength(input, mask, prefix = '', suffix = '') {
   if(input.hasAttribute('minlength') && input.hasAttribute('maxlength')) {
@@ -50,8 +36,7 @@ function setInputMode(input, mask) {
   input.inputMode = isOnlyNumericMask ? 'numeric' : 'text';
 }
 
-function maskInput(event) {
-  const input = event.target;
+function maskInput(input, isDeleting) {
   const mask = input.dataset.mask;
   if (!mask) {
     return;
@@ -67,13 +52,16 @@ function maskInput(event) {
     removeAffixes(input.value, prefix, suffix),
     mask,
     input.dataset.maskReverse === 'true',
-    /^delete/.test(event.inputType),
+    isDeleting,
     prefix,
     suffix
   );
 
-  input.value = maskedValue;
-  if (suffix && maskedValue) {
+  if (input.value !== maskedValue) {
+    input.value = maskedValue;
+  }
+
+  if (suffix && maskedValue && input === document.activeElement) {
     const caretBeforeSuffix = maskedValue.length - suffix.length;
     input.setSelectionRange(caretBeforeSuffix, caretBeforeSuffix);
   }
@@ -173,8 +161,7 @@ function getValidationMessage(input) {
   return '';
 }
 
-function validateInput(event) {
-  const input = event.target;
+function validateInput(input) {
   const message = getValidationMessage(input);
   input.setCustomValidity(message);
   if (message) {
@@ -239,4 +226,29 @@ function isValidCNPJ(cnpj) {
   return cnpj === baseCNPJ + digit1 + digit2;
 }
 
-init();
+function listenOnMaskedInputs(eventType, handler) {
+  document.addEventListener(
+    eventType,
+    (event) => {
+      if (event.target.matches?.(MASKED_INPUT)) {
+        handler(event.target, event);
+      }
+    },
+    true
+  );
+}
+
+function maskInputsOnPage() {
+  document.querySelectorAll(MASKED_INPUT).forEach((input) => maskInput(input));
+}
+
+listenOnMaskedInputs('input', (input, event) =>
+  maskInput(input, /^delete/.test(event.inputType))
+);
+listenOnMaskedInputs('blur', validateInput);
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', maskInputsOnPage);
+} else {
+  maskInputsOnPage();
+}

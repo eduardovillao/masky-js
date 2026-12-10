@@ -31,9 +31,9 @@ data-mask-validation  "cpf" | "cnpj"       invalid value blocks submit
 
 ## Features
 
-- **Tiny & dependency-free** — ~1.2 KB gzipped (~1.0 KB brotli), vanilla JS, runs anywhere.
+- **Tiny & dependency-free** — ~1.2 KB gzipped (~1.1 KB brotli), vanilla JS, runs anywhere.
 - **Fully declarative** — configure everything through `data-*` attributes; no JS to write.
-- **Automatic enhancements** — derives `inputmode`, `minlength` and `maxlength` from the mask.
+- **Automatic enhancements** — derives `inputmode`, `minlength` and `maxlength` from the mask, and formats values already in the field on page load.
 - **Prefixes, suffixes and reverse (currency) masks.**
 - **Built-in CPF & CNPJ validation** for Brazilian forms.
 
@@ -100,15 +100,15 @@ npm install masky-js
 import "masky-js/dist/masky.min.js";
 ```
 
-The script runs on page load and masks every `input[data-mask]` it finds.
+The script listens on the document, so every `input[data-mask]` is masked as the user types, including inputs added later.
 
 ## FAQ
 
 **Does it work with React, Vue or Angular?**
-Masky.js writes straight to the input's `value` and scans the DOM once on load, which clashes with frameworks that own the value and re-render it. It's built for static and server-rendered HTML. Inside a controlled React/Vue component, reach for a mask solution designed for that model.
+Masky.js writes straight to the input's `value`, which clashes with frameworks that own the value and re-render it. It's built for static and server-rendered HTML. Inside a controlled React/Vue component, reach for a mask solution designed for that model.
 
 **Are inputs added after page load masked?**
-Not yet — Masky.js scans the page once on load, so inputs injected later (a modal, an SPA route) aren't picked up automatically.
+Yes — an input injected later (a modal, an SPA route) is masked as soon as the user types in it. The difference from inputs present on page load: its `inputmode`, `minlength` and `maxlength` are set on the first keystroke, and a value it already holds is only formatted once edited.
 
 ## Contributing
 
