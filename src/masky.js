@@ -1,20 +1,18 @@
-const CNPJ_POSITIONS_1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-const CNPJ_POSITIONS_2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-
 const TOKENS = {
   0: /\d/,
   A: /[a-zA-Z0-9]/,
   S: /[a-zA-Z]/,
 };
 
+const VALIDATION_METHODS = {
+  cpf: isValidCPF,
+  cnpj: isValidCNPJ,
+};
+
 const MASKED_INPUT = 'input[data-mask]';
 
-function setInputLength(input, mask, prefix = '', suffix = '') {
-  if(input.hasAttribute('minlength') && input.hasAttribute('maxlength')) {
-    return;
-  }
-
-  const maskLength = mask.length + (prefix?.length || 0) + (suffix?.length || 0);
+function setInputLength(input, mask, prefix, suffix) {
+  const maskLength = mask.length + prefix.length + suffix.length;
   const isReverse = input.dataset.maskReverse === 'true';
   if(!isReverse && !input.hasAttribute('minlength')) {
     input.minLength = maskLength;
@@ -30,9 +28,8 @@ function setInputMode(input, mask) {
     return;
   }
 
-  const filteredTokens = [...mask].filter((char) => TOKENS[char]);
-  const uniqueTokens = [...new Set(filteredTokens)];
-  const isOnlyNumericMask = uniqueTokens.length === 1 && uniqueTokens[0] === '0';
+  const tokens = [...mask].filter((char) => TOKENS[char]);
+  const isOnlyNumericMask = tokens.length && tokens.every((char) => char === '0');
   input.inputMode = isOnlyNumericMask ? 'numeric' : 'text';
 }
 
@@ -42,20 +39,21 @@ function maskInput(input, isDeleting) {
     return;
   }
 
-  const prefix = input.dataset.maskPrefix;
-  const suffix = input.dataset.maskSuffix;
+  const prefix = input.dataset.maskPrefix || '';
+  const suffix = input.dataset.maskSuffix || '';
 
   setInputLength(input, mask, prefix, suffix);
   setInputMode(input, mask);
 
-  const maskedValue = applyMask(
+  const maskedWithoutAffixes = applyMask(
     removeAffixes(input.value, prefix, suffix),
     mask,
     input.dataset.maskReverse === 'true',
-    isDeleting,
-    prefix,
-    suffix
+    isDeleting
   );
+  const maskedValue = maskedWithoutAffixes
+    ? prefix + maskedWithoutAffixes + suffix
+    : '';
 
   if (input.value !== maskedValue) {
     input.value = maskedValue;
@@ -71,17 +69,17 @@ function maskInput(input, isDeleting) {
 
 function removeAffixes(value, prefix, suffix) {
   if (prefix && value.startsWith(prefix)) {
-    value = value.substring(prefix.length);
+    value = value.slice(prefix.length);
   }
 
   if (suffix && value.endsWith(suffix)) {
-    value = value.substring(0, value.length - suffix.length);
+    value = value.slice(0, -suffix.length);
   }
 
   return value;
 }
 
-function applyMask(value, mask, isReverse, isDeleting, prefix, suffix) {
+function applyMask(value, mask, isReverse, isDeleting) {
   const maskChars = [...mask];
   if (isReverse) {
     value = [...value].reverse().join('');
@@ -126,15 +124,7 @@ function applyMask(value, mask, isReverse, isDeleting, prefix, suffix) {
     maskedValue += pendingLiterals;
   }
 
-  if (!maskedValue) {
-    return '';
-  }
-
-  if (isReverse) {
-    maskedValue = [...maskedValue].reverse().join('');
-  }
-
-  return (prefix || '') + maskedValue + (suffix || '');
+  return isReverse ? [...maskedValue].reverse().join('') : maskedValue;
 }
 
 function getValidationMessage(input) {
@@ -145,15 +135,10 @@ function getValidationMessage(input) {
     return `The minimum number of characters required is ${minLength}. Please complete the field.`;
   }
 
-  const validationMethods = {
-    cpf: isValidCPF,
-    cnpj: isValidCNPJ,
-  };
-
   if (
     value &&
-    validationMethods[validationMethod] &&
-    !validationMethods[validationMethod](value)
+    VALIDATION_METHODS[validationMethod] &&
+    !VALIDATION_METHODS[validationMethod](value)
   ) {
     return `Invalid ${validationMethod.toUpperCase()}. Please enter a valid value.`;
   }
@@ -169,61 +154,34 @@ function validateInput(input) {
   }
 }
 
+function calculateCheckDigit(base, weightCycle) {
+  let sum = 0;
+  for (let i = 0; i < base.length; i++) {
+    const weight = 2 + ((base.length - 1 - i) % weightCycle);
+    sum += (base.charCodeAt(i) - 48) * weight;
+  }
+
+  return ((sum * 10) % 11) % 10;
+}
+
+function hasValidCheckDigits(value, weightCycle) {
+  const base = value.slice(0, -2);
+  const digit1 = calculateCheckDigit(base, weightCycle);
+  const digit2 = calculateCheckDigit(base + digit1, weightCycle);
+
+  return !/^(\d)\1+$/.test(value) && value === base + digit1 + digit2;
+}
+
 function isValidCPF(cpf) {
-  const sanitizedCPF = cpf.replace(/[^\d]+/g, '');
-  if (sanitizedCPF.length !== 11 || /^(\d)\1{10}$/.test(sanitizedCPF)) {
-    return false;
-  }
+  cpf = cpf.replace(/\D/g, '');
 
-  for (
-    let verifierPosition = 9;
-    verifierPosition < 11;
-    verifierPosition++
-  ) {
-    let sumOfProducts = 0;
-
-    for (
-      let digitIndex = 0;
-      digitIndex < verifierPosition;
-      digitIndex++
-    ) {
-      const digit = parseInt(sanitizedCPF[digitIndex]);
-      const weight = verifierPosition + 1 - digitIndex;
-      sumOfProducts += digit * weight;
-    }
-
-    const expectedVerifier = ((sumOfProducts * 10) % 11) % 10;
-
-    const actualVerifier = parseInt(sanitizedCPF[verifierPosition]);
-    if (actualVerifier !== expectedVerifier) {
-      return false;
-    }
-  }
-
-  return true;
+  return cpf.length === 11 && hasValidCheckDigits(cpf, 10);
 }
 
 function isValidCNPJ(cnpj) {
   cnpj = cnpj.toUpperCase().replace(/[^\dA-Z]/g, '');
 
-  if (!/^[\dA-Z]{12}\d\d$/.test(cnpj) || /^(\d)\1+$/.test(cnpj)) {
-    return false;
-  }
-
-  const calculateDigit = (base, positions) => {
-    let sum = 0;
-    for (let i = 0; i < base.length; i++) {
-      sum += (base.charCodeAt(i) - 48) * positions[i];
-    }
-    const remainder = sum % 11;
-    return remainder < 2 ? 0 : 11 - remainder;
-  };
-
-  const baseCNPJ = cnpj.slice(0, 12);
-  const digit1 = calculateDigit(baseCNPJ, CNPJ_POSITIONS_1);
-  const digit2 = calculateDigit(baseCNPJ + digit1, CNPJ_POSITIONS_2);
-
-  return cnpj === baseCNPJ + digit1 + digit2;
+  return /^[\dA-Z]{12}\d\d$/.test(cnpj) && hasValidCheckDigits(cnpj, 8);
 }
 
 function listenOnMaskedInputs(eventType, handler) {

@@ -17,4 +17,4 @@ Tests run in vitest under the `jsdom` environment, set per-file via the `@vitest
 - `triggerBlurEvent` dispatches a non-bubbling `blur`, like the browser does. Making it bubble would hide a listener that is not registered in the capture phase.
 - Nothing is exported, so a test cannot import and call the functions. Exercise behavior by dispatching DOM events.
 - Use `typeText` / `pressBackspace` for anything that depends on the caret or on the event's `inputType` (suffix, deletes, key-by-key formatting). `typeText` focuses the input first: the caret is only moved on the focused field. `triggerInputEvent` replaces the whole value with the caret at the end, so it passes while real typing is broken.
-- Validity (`setCustomValidity`) is set on every `input` event; `blur` only adds `reportValidity()`. Assert validity without a blur when the behavior under test is blocking submit.
+- Validity (`setCustomValidity`) is set on every `input` event; `blur` sets it again and calls `reportValidity()` when there is a message. Assert validity without a blur when the behavior under test is blocking submit.

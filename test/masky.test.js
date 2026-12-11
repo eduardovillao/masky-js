@@ -225,6 +225,17 @@ describe('Masky JS Library', () => {
         expect(input.validationMessage).toContain('Invalid CPF');
       });
 
+      it('rejects a value with valid check digits that does not have 11 digits', async () => {
+        const input = createInput({
+          'data-mask': '0000',
+          'data-mask-validation': 'cpf',
+        });
+        await loadScript();
+
+        typeText(input, '1244');
+        expect(input.validationMessage).toContain('Invalid CPF');
+      });
+
       it('should validate when the validation name is uppercase', async () => {
         const input = createInput({
           'data-mask': '000.000.000-00',
@@ -296,6 +307,17 @@ describe('Masky JS Library', () => {
         triggerBlurEvent(input);
 
         expect(input.validity.customError).toBe(false);
+      });
+
+      it('rejects a value with valid check digits that does not have 14 characters', async () => {
+        const input = createInput({
+          'data-mask': '0000',
+          'data-mask-validation': 'cnpj',
+        });
+        await loadScript();
+
+        typeText(input, '1244');
+        expect(input.validationMessage).toContain('Invalid CNPJ');
       });
 
       describe('alphanumeric CNPJ', () => {
@@ -433,6 +455,13 @@ describe('Masky JS Library', () => {
       expect(input.inputMode).toBe('text');
     });
 
+    it('is "text" when the mask has no tokens', async () => {
+      const input = createInput({ 'data-mask': '--' });
+      await loadScript();
+
+      expect(input.inputMode).toBe('text');
+    });
+
     it('does not override an author-provided inputmode', async () => {
       const input = createInput({ 'data-mask': '000', inputmode: 'tel' });
       await loadScript();
@@ -472,7 +501,7 @@ describe('Masky JS Library', () => {
     });
   });
 
-  describe('removeMask round-trip (prefix/suffix)', () => {
+  describe('Prefix and suffix round-trip', () => {
     it('does not duplicate the prefix/suffix across input events', async () => {
       const input = createInput({
         'data-mask': '000',

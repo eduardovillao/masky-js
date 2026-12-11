@@ -2,7 +2,7 @@
 
 [![Bundle Size](https://img.shields.io/bundlephobia/minzip/masky-js)](https://bundlephobia.com/package/masky-js)
 
-📦 **Masky.js** — a tiny, dependency-free JavaScript library for input masking. At **~1.2 KB gzipped** it needs nothing more than a `<script>` tag and a `data-mask` attribute: no build step, no framework, no JavaScript to write.
+📦 **Masky.js** — a tiny, dependency-free JavaScript library for input masking. At **~1.1 KB gzipped** it needs nothing more than a `<script>` tag and a `data-mask` attribute: no build step, no framework, no JavaScript to write.
 
 ---
 
@@ -31,7 +31,7 @@ data-mask-validation  "cpf" | "cnpj"       invalid value blocks submit
 
 ## Features
 
-- **Tiny & dependency-free** — ~1.2 KB gzipped (~1.1 KB brotli), vanilla JS, runs anywhere.
+- **Tiny & dependency-free** — ~1.1 KB gzipped (~1.0 KB brotli), vanilla JS, runs anywhere.
 - **Fully declarative** — configure everything through `data-*` attributes; no JS to write.
 - **Automatic enhancements** — derives `inputmode`, `minlength` and `maxlength` from the mask, and formats values already in the field on page load.
 - **Prefixes, suffixes and reverse (currency) masks.**
