@@ -7,14 +7,15 @@ const TOKENS = {
   S: /[a-zA-Z]/,
 };
 
+const VALIDATION_METHODS = {
+  cpf: isValidCPF,
+  cnpj: isValidCNPJ,
+};
+
 const MASKED_INPUT = 'input[data-mask]';
 
-function setInputLength(input, mask, prefix = '', suffix = '') {
-  if(input.hasAttribute('minlength') && input.hasAttribute('maxlength')) {
-    return;
-  }
-
-  const maskLength = mask.length + (prefix?.length || 0) + (suffix?.length || 0);
+function setInputLength(input, mask, prefix, suffix) {
+  const maskLength = mask.length + prefix.length + suffix.length;
   const isReverse = input.dataset.maskReverse === 'true';
   if(!isReverse && !input.hasAttribute('minlength')) {
     input.minLength = maskLength;
@@ -30,9 +31,8 @@ function setInputMode(input, mask) {
     return;
   }
 
-  const filteredTokens = [...mask].filter((char) => TOKENS[char]);
-  const uniqueTokens = [...new Set(filteredTokens)];
-  const isOnlyNumericMask = uniqueTokens.length === 1 && uniqueTokens[0] === '0';
+  const tokens = [...mask].filter((char) => TOKENS[char]);
+  const isOnlyNumericMask = tokens.length && tokens.every((char) => char === '0');
   input.inputMode = isOnlyNumericMask ? 'numeric' : 'text';
 }
 
@@ -42,20 +42,21 @@ function maskInput(input, isDeleting) {
     return;
   }
 
-  const prefix = input.dataset.maskPrefix;
-  const suffix = input.dataset.maskSuffix;
+  const prefix = input.dataset.maskPrefix || '';
+  const suffix = input.dataset.maskSuffix || '';
 
   setInputLength(input, mask, prefix, suffix);
   setInputMode(input, mask);
 
-  const maskedValue = applyMask(
+  const maskedWithoutAffixes = applyMask(
     removeAffixes(input.value, prefix, suffix),
     mask,
     input.dataset.maskReverse === 'true',
-    isDeleting,
-    prefix,
-    suffix
+    isDeleting
   );
+  const maskedValue = maskedWithoutAffixes
+    ? prefix + maskedWithoutAffixes + suffix
+    : '';
 
   if (input.value !== maskedValue) {
     input.value = maskedValue;
@@ -71,17 +72,17 @@ function maskInput(input, isDeleting) {
 
 function removeAffixes(value, prefix, suffix) {
   if (prefix && value.startsWith(prefix)) {
-    value = value.substring(prefix.length);
+    value = value.slice(prefix.length);
   }
 
   if (suffix && value.endsWith(suffix)) {
-    value = value.substring(0, value.length - suffix.length);
+    value = value.slice(0, -suffix.length);
   }
 
   return value;
 }
 
-function applyMask(value, mask, isReverse, isDeleting, prefix, suffix) {
+function applyMask(value, mask, isReverse, isDeleting) {
   const maskChars = [...mask];
   if (isReverse) {
     value = [...value].reverse().join('');
@@ -126,15 +127,7 @@ function applyMask(value, mask, isReverse, isDeleting, prefix, suffix) {
     maskedValue += pendingLiterals;
   }
 
-  if (!maskedValue) {
-    return '';
-  }
-
-  if (isReverse) {
-    maskedValue = [...maskedValue].reverse().join('');
-  }
-
-  return (prefix || '') + maskedValue + (suffix || '');
+  return isReverse ? [...maskedValue].reverse().join('') : maskedValue;
 }
 
 function getValidationMessage(input) {
@@ -145,15 +138,10 @@ function getValidationMessage(input) {
     return `The minimum number of characters required is ${minLength}. Please complete the field.`;
   }
 
-  const validationMethods = {
-    cpf: isValidCPF,
-    cnpj: isValidCNPJ,
-  };
-
   if (
     value &&
-    validationMethods[validationMethod] &&
-    !validationMethods[validationMethod](value)
+    VALIDATION_METHODS[validationMethod] &&
+    !VALIDATION_METHODS[validationMethod](value)
   ) {
     return `Invalid ${validationMethod.toUpperCase()}. Please enter a valid value.`;
   }
