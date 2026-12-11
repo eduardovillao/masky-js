@@ -7,7 +7,7 @@ paths:
 
 ## Testing
 
-Tests run in vitest under the `jsdom` environment, set per-file via the `@vitest-environment jsdom` docblock at the top of the test — there is no vitest config file.
+Tests run in vitest under the `jsdom` environment, set per-file via the `@vitest-environment jsdom` docblock at the top of the test — there is no vitest config file. `server-import.test.js` leaves the docblock out to run in `node`, where there is no `document`.
 
 `src/masky.js` exports nothing; importing it has two side effects: it adds capture listeners for `input` and `blur` to `document`, and it runs **one** pass over the `input[data-mask]` present at that moment (derived attributes, pre-filled values). Tests are built around this:
 

@@ -242,13 +242,15 @@ function maskInputsOnPage() {
   document.querySelectorAll(MASKED_INPUT).forEach((input) => maskInput(input));
 }
 
-listenOnMaskedInputs('input', (input, event) =>
-  maskInput(input, /^delete/.test(event.inputType))
-);
-listenOnMaskedInputs('blur', validateInput);
+if (globalThis.document) {
+  listenOnMaskedInputs('input', (input, event) =>
+    maskInput(input, /^delete/.test(event.inputType))
+  );
+  listenOnMaskedInputs('blur', validateInput);
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', maskInputsOnPage);
-} else {
-  maskInputsOnPage();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', maskInputsOnPage);
+  } else {
+    maskInputsOnPage();
+  }
 }
