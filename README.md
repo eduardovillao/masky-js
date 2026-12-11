@@ -100,6 +100,8 @@ npm install masky-js
 import "masky-js/dist/masky.min.js";
 ```
 
+Import it from code that runs in the browser. On the server there is no `document`, so the import does nothing: in Astro, put it in a `<script>`, not in the frontmatter.
+
 The script listens on the document, so every `input[data-mask]` is masked as the user types, including inputs added later.
 
 ## FAQ
