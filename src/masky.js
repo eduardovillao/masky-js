@@ -1,6 +1,3 @@
-const CNPJ_POSITIONS_1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-const CNPJ_POSITIONS_2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-
 const TOKENS = {
   0: /\d/,
   A: /[a-zA-Z0-9]/,
@@ -157,61 +154,34 @@ function validateInput(input) {
   }
 }
 
+function calculateCheckDigit(base, weightCycle) {
+  let sum = 0;
+  for (let i = 0; i < base.length; i++) {
+    const weight = 2 + ((base.length - 1 - i) % weightCycle);
+    sum += (base.charCodeAt(i) - 48) * weight;
+  }
+
+  return ((sum * 10) % 11) % 10;
+}
+
+function hasValidCheckDigits(value, weightCycle) {
+  const base = value.slice(0, -2);
+  const digit1 = calculateCheckDigit(base, weightCycle);
+  const digit2 = calculateCheckDigit(base + digit1, weightCycle);
+
+  return !/^(\d)\1+$/.test(value) && value === base + digit1 + digit2;
+}
+
 function isValidCPF(cpf) {
-  const sanitizedCPF = cpf.replace(/[^\d]+/g, '');
-  if (sanitizedCPF.length !== 11 || /^(\d)\1{10}$/.test(sanitizedCPF)) {
-    return false;
-  }
+  cpf = cpf.replace(/\D/g, '');
 
-  for (
-    let verifierPosition = 9;
-    verifierPosition < 11;
-    verifierPosition++
-  ) {
-    let sumOfProducts = 0;
-
-    for (
-      let digitIndex = 0;
-      digitIndex < verifierPosition;
-      digitIndex++
-    ) {
-      const digit = parseInt(sanitizedCPF[digitIndex]);
-      const weight = verifierPosition + 1 - digitIndex;
-      sumOfProducts += digit * weight;
-    }
-
-    const expectedVerifier = ((sumOfProducts * 10) % 11) % 10;
-
-    const actualVerifier = parseInt(sanitizedCPF[verifierPosition]);
-    if (actualVerifier !== expectedVerifier) {
-      return false;
-    }
-  }
-
-  return true;
+  return cpf.length === 11 && hasValidCheckDigits(cpf, 10);
 }
 
 function isValidCNPJ(cnpj) {
   cnpj = cnpj.toUpperCase().replace(/[^\dA-Z]/g, '');
 
-  if (!/^[\dA-Z]{12}\d\d$/.test(cnpj) || /^(\d)\1+$/.test(cnpj)) {
-    return false;
-  }
-
-  const calculateDigit = (base, positions) => {
-    let sum = 0;
-    for (let i = 0; i < base.length; i++) {
-      sum += (base.charCodeAt(i) - 48) * positions[i];
-    }
-    const remainder = sum % 11;
-    return remainder < 2 ? 0 : 11 - remainder;
-  };
-
-  const baseCNPJ = cnpj.slice(0, 12);
-  const digit1 = calculateDigit(baseCNPJ, CNPJ_POSITIONS_1);
-  const digit2 = calculateDigit(baseCNPJ + digit1, CNPJ_POSITIONS_2);
-
-  return cnpj === baseCNPJ + digit1 + digit2;
+  return /^[\dA-Z]{12}\d\d$/.test(cnpj) && hasValidCheckDigits(cnpj, 8);
 }
 
 function listenOnMaskedInputs(eventType, handler) {
