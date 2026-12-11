@@ -29,7 +29,15 @@
     "cnpj-validation",
     "zero-dependency",
     "form-validation",
-    "astro"
+    "astro",
+    "declarative",
+    "data-attributes",
+    "html",
+    "static-site",
+    "no-build",
+    "lightweight",
+    "tiny",
+    "cdn"
   ],
   "author": "EduardoVillao",
   "license": "MIT",
