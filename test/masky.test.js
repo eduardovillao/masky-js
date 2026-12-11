@@ -404,6 +404,40 @@ describe('Masky JS Library', () => {
         expect(input.validity.customError).toBe(false);
       });
     });
+
+    describe('Leaving a field (#17)', () => {
+      it('reports an invalid value, which makes the browser keep focus there until it is fixed', async () => {
+        const input = createInput({ 'data-mask': '000.000.000-00' });
+        await loadScript();
+        const reportValidity = vi.spyOn(input, 'reportValidity');
+
+        typeText(input, '123');
+        triggerBlurEvent(input);
+
+        expect(reportValidity).toHaveBeenCalledOnce();
+      });
+
+      it('does not report while the user is still typing', async () => {
+        const input = createInput({ 'data-mask': '000.000.000-00' });
+        await loadScript();
+        const reportValidity = vi.spyOn(input, 'reportValidity');
+
+        typeText(input, '123');
+
+        expect(reportValidity).not.toHaveBeenCalled();
+      });
+
+      it('reports nothing when the value is valid', async () => {
+        const input = createInput({ 'data-mask': '000' });
+        await loadScript();
+        const reportValidity = vi.spyOn(input, 'reportValidity');
+
+        typeText(input, '123');
+        triggerBlurEvent(input);
+
+        expect(reportValidity).not.toHaveBeenCalled();
+      });
+    });
     
     describe('MinLength', () => {
        it('should set minLength based on mask length', async () => {
