@@ -106,11 +106,31 @@ The script listens on the document, so every `input[data-mask]` is masked as the
 
 ## FAQ
 
+**Do I need to initialize anything?**
+No. Loading the script is all it takes: there is no function to call and no options object. Everything is read from the `data-mask*` attributes.
+
 **Does it work with React, Vue or Angular?**
 Masky.js writes straight to the input's `value`, which clashes with frameworks that own the value and re-render it. It's built for static and server-rendered HTML. Inside a controlled React/Vue component, reach for a mask solution designed for that model.
 
 **Are inputs added after page load masked?**
-Yes — an input injected later (a modal, an SPA route) is masked as soon as the user types in it. The difference from inputs present on page load: its `inputmode`, `minlength` and `maxlength` are set on the first keystroke, and a value it already holds is only formatted once edited.
+Yes — the script listens on the document, so an input that arrives later (a modal, an SPA route, HTML swapped in by htmx) is masked as soon as the user types in it. The difference from inputs present on page load: its `inputmode`, `minlength` and `maxlength` are set on the first keystroke, and a value it already holds is only formatted once edited.
+
+**How do I get the value without the mask?**
+There is no API for it. The field holds, and the form submits, the masked value, prefix and suffix included (`R$ 12 kg`). Strip it where you read it: on the server, or with something like `input.value.replace(/\D/g, '')` for a digits-only mask.
+
+**Why can't the user leave a field with an incomplete value?**
+On purpose. A value shorter than the mask, or one that fails CPF/CNPJ validation, makes the field invalid. When the user leaves it, the browser shows the error and keeps focus there until the value is fixed or cleared. To accept shorter values, set your own `minlength` on the input. Reverse masks have no minimum.
+
+**Which input types can I use?**
+`type="text"` (the default) or `type="tel"`. Types that validate or restrict the value on their own, such as `number`, `email` or `date`, are not meant to hold a masked one.
+
+**What does it not do?**
+- No JavaScript API: no options, callbacks or custom events.
+- One fixed-length mask per input: no optional or alternative patterns (a phone with 8 *or* 9 digits needs you to pick one).
+- Validation messages are in English and cannot be changed yet.
+
+**Which browsers does it support?**
+The build is ES2020, so it runs in every current browser. Internet Explorer is not supported.
 
 ## Contributing
 
