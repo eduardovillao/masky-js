@@ -112,6 +112,75 @@ describe('Masky JS Library', () => {
     });
   });
 
+  describe('Caret while editing', () => {
+    it('keeps the caret after a character inserted in the middle', async () => {
+      const input = createInput({ 'data-mask': '000.000.000-00' });
+      await loadScript();
+      typeText(input, '1234567');
+      input.setSelectionRange(2, 2);
+
+      typeText(input, '9');
+
+      expect(input.value).toBe('129.345.67');
+      expect(input.selectionStart).toBe(3);
+      expect(input.selectionEnd).toBe(3);
+    });
+
+    it('keeps the caret near a character removed in the middle', async () => {
+      const input = createInput({ 'data-mask': '000.000.000-00' });
+      await loadScript();
+      typeText(input, '1234567');
+      input.setSelectionRange(2, 2);
+
+      pressBackspace(input);
+
+      expect(input.value).toBe('134.567');
+      expect(input.selectionStart).toBe(1);
+    });
+
+    it('keeps the caret in the middle when the suffix stays in place', async () => {
+      const input = createInput({ 'data-mask': '000', 'data-mask-suffix': '%', value: '12' });
+      await loadScript();
+      input.focus();
+      input.setSelectionRange(1, 1);
+
+      typeText(input, '9');
+
+      expect(input.value).toBe('192%');
+      expect(input.selectionStart).toBe(2);
+    });
+
+    it('leaves the caret alone after a deletion that needs no rewrite', async () => {
+      const input = createInput({ 'data-mask': '000', 'data-mask-suffix': '%', value: '500' });
+      await loadScript();
+      input.focus();
+      input.setSelectionRange(1, 1);
+
+      pressBackspace(input);
+
+      expect(input.value).toBe('00%');
+      expect(input.selectionStart).toBe(0);
+    });
+
+    it('keeps the caret within a reverse mask with affixes', async () => {
+      const input = createInput({
+        'data-mask': '0.000.000,00',
+        'data-mask-reverse': 'true',
+        'data-mask-prefix': '$ ',
+        'data-mask-suffix': ' USD',
+        value: '123456',
+      });
+      await loadScript();
+      input.focus();
+      input.setSelectionRange(5, 5);
+
+      typeText(input, '9');
+
+      expect(input.value).toBe('$ 12.934,56 USD');
+      expect(input.selectionStart).toBe(6);
+    });
+  });
+
   describe('Prefix and Suffix', () => {
     it('should add a prefix', async () => {
       const input = createInput({ 

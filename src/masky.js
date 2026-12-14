@@ -45,23 +45,26 @@ function maskInput(input, isDeleting) {
   setInputLength(input, mask, prefix, suffix);
   setInputMode(input, mask);
 
-  const maskedWithoutAffixes = applyMask(
-    removeAffixes(input.value, prefix, suffix),
+  const raw = input.value;
+  const value = removeAffixes(raw, prefix, suffix);
+  const selection = input === document.activeElement ? input.selectionStart : null;
+  const caret = selection - (raw.startsWith(prefix) ? prefix.length : 0);
+  const [masked, position] = applyMask(
+    value,
     mask,
     input.dataset.maskReverse === 'true',
-    isDeleting
+    isDeleting,
+    Math.max(0, Math.min(value.length, caret))
   );
-  const maskedValue = maskedWithoutAffixes
-    ? prefix + maskedWithoutAffixes + suffix
-    : '';
+  const maskedValue = masked ? prefix + masked + suffix : '';
 
-  if (input.value !== maskedValue) {
+  if (raw !== maskedValue) {
     input.value = maskedValue;
   }
 
-  if (suffix && maskedValue && input === document.activeElement) {
-    const caretBeforeSuffix = maskedValue.length - suffix.length;
-    input.setSelectionRange(caretBeforeSuffix, caretBeforeSuffix);
+  if (selection !== null && (raw !== maskedValue || caret > value.length)) {
+    const next = masked ? prefix.length + position : 0;
+    input.setSelectionRange(next, next);
   }
 
   input.setCustomValidity(getValidationMessage(input));
@@ -79,17 +82,19 @@ function removeAffixes(value, prefix, suffix) {
   return value;
 }
 
-function applyMask(value, mask, isReverse, isDeleting) {
+function applyMask(value, mask, isReverse, isDeleting, caret) {
   const maskChars = [...mask];
   if (isReverse) {
     value = [...value].reverse().join('');
     maskChars.reverse();
+    caret = value.length - caret;
   }
 
   const maskLiterals = new Set(maskChars.filter((char) => !TOKENS[char]));
   let maskedValue = '';
   let pendingLiterals = '';
   let valueIndex = 0;
+  let position = 0;
 
   for (const maskChar of maskChars) {
     const token = TOKENS[maskChar];
@@ -117,6 +122,10 @@ function applyMask(value, mask, isReverse, isDeleting) {
     }
 
     maskedValue += pendingLiterals + value[valueIndex++];
+    // Map the last accepted character before the caret through inserted literals.
+    if (valueIndex <= caret) {
+      position = maskedValue.length;
+    }
     pendingLiterals = '';
   }
 
@@ -124,7 +133,13 @@ function applyMask(value, mask, isReverse, isDeleting) {
     maskedValue += pendingLiterals;
   }
 
-  return isReverse ? [...maskedValue].reverse().join('') : maskedValue;
+  if (caret === value.length) {
+    position = maskedValue.length;
+  }
+
+  return isReverse
+    ? [[...maskedValue].reverse().join(''), maskedValue.length - position]
+    : [maskedValue, position];
 }
 
 function getValidationMessage(input) {
